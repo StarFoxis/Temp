@@ -1,0 +1,169 @@
+// MultiGraph.qml
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+import QtGraphs
+
+ApplicationWindow {
+    id: win
+    width: 1600; height: 650
+    visible: true
+    title: qsTr("Несколько независимых Bars3D в одном окне")
+
+    // ---- Общие «значения» (не объекты сцены!) ----
+    // Так удобно централизованно управлять стилем, не создавая общих
+    // QObject'ов, у которых может «поехать» владение между графиками.
+    QtObject {
+        id: shared
+        property bool ortho: false
+        property real thickness: 1.0
+        property real zoom: 110
+        property bool syncCameras: false   // захотели — синхронизировали камеры
+        property real pitch: 25
+        property real yaw: 40
+    }
+
+    // ---- Inline-компонент темы: один шаблон, но СВОЙ экземпляр на график ----
+    // Это безопаснее, чем assigning одного GraphsTheme в несколько графиков.
+    component StyledTheme: GraphsTheme {
+        colorScheme: GraphsTheme.ColorScheme.Dark
+        backgroundEnabled: true
+        backgroundColor: "#12161c"
+        gridEnabled: true
+        labelTextColor: "#E6E6E6"
+        labelBackgroundEnabled: true
+        labelBorderEnabled: false
+        seriesColors: ["#00E5FF"]
+        colorStyle: GraphsTheme.ColorStyleUniform
+    }
+
+    ColumnLayout {
+        anchors.fill: parent
+        anchors.margins: 8
+        spacing: 8
+
+        // ---------- общая панель ----------
+        RowLayout {
+            spacing: 16
+            CheckBox {
+                text: qsTr("Ортографическая проекция (все)")
+                onCheckedChanged: shared.ortho = checked
+            }
+            CheckBox {
+                text: qsTr("Синхронизировать камеры")
+                onCheckedChanged: shared.syncCameras = checked
+            }
+            Label { text: qsTr("Толщина:") }
+            Slider {
+                from: 0.2; to: 2.0; value: 1.0
+                Layout.preferredWidth: 140
+                onValueChanged: shared.thickness = value
+            }
+            Label { text: qsTr("Zoom:") }
+            Slider {
+                from: 50; to: 250; value: 110
+                Layout.preferredWidth: 140
+                onValueChanged: shared.zoom = value
+            }
+            Item { Layout.fillWidth: true }
+        }
+
+        // ---------- САМ РЯД ГРАФИКОВ ----------
+        RowLayout {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            spacing: 8
+
+            Repeater {
+                model: cppDataSets          // список GraphDataSet* из C++
+
+                delegate: ColumnLayout {
+                    id: pane
+                    // Явные required-свойства — быстрее и понятнее, чем «магический» modelData
+                    required property var modelData
+                    required property int index
+
+                    Layout.fillWidth: true      // равные доли ширины ряда
+                    Layout.fillHeight: true
+                    Layout.minimumWidth: 220    // чтобы не схлопывались
+                    spacing: 4
+
+                    Label {
+                        text: pane.modelData.title
+                        font.bold: true
+                        Layout.alignment: Qt.AlignHCenter
+                    }
+
+                    Bars3D {
+                        id: graph
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+
+                        // ===== всё ниже — СВОЁ у каждого экземпляра =====
+                        orthoProjection: shared.ortho
+                        barThickness: shared.thickness
+                        barSpacingRelative: true
+                        barSpacing: Qt.size(0.35, 0.35)
+
+                        // Своя камера. Крутите мышью один график — остальные не двигаются.
+                        scene.activeCamera.xRotation: shared.syncCameras ? shared.pitch
+                                                                        : 20 + pane.index * 12
+                        scene.activeCamera.yRotation: shared.syncCameras ? shared.yaw : 35
+                        scene.activeCamera.zoomLevel: shared.zoom
+
+                        // Своё выделение
+                        selectionMode: Bars3D.SelectionItem
+                        onSelectedBarChanged: (p) => {
+                            selLabel.text = (p.x < 0) ? "—" : ("%1 / %2").arg(p.x).arg(p.y)
+                        }
+
+                        // Своя тема (экземпляр на каждый график)
+                        theme: StyledTheme {}
+
+                        // Свои оси
+                        rowAxis: Category3DAxis {
+                            title: qsTr("Год"); titleVisible: true
+                            labelAutoRotation: 0
+                        }
+                        columnAxis: Category3DAxis {
+                            title: qsTr("Квартал"); titleVisible: true
+                            labelAutoRotation: 30
+                        }
+                        valueAxis: Value3DAxis {
+                            title: pane.modelData.title
+                            titleVisible: true
+                            min: 0
+                            max: pane.modelData.valueMax   // у каждого свой диапазон!
+                            segmentCount: 4
+                            subSegmentCount: 1
+                            labelFormat: "%.0f"
+                            labelAutoRotation: 30
+                        }
+
+                        // Своя серия и своя модель данных
+                        Bar3DSeries {
+                            name: pane.modelData.title
+                            mesh: Bar3DSeries.MeshBar        // простая геометрия = дешевле
+                            itemLabelVisible: true
+                            itemLabelFormat: "@rowLabel/@colLabel: @valueLabel"
+
+                            ItemModelBarDataProxy {
+                                itemModel: pane.modelData.model
+                                rowRole: "row"
+                                columnRole: "column"
+                                valueRole: "value"
+                            }
+                        }
+                    }
+
+                    Label {
+                        id: selLabel
+                        text: "—"
+                        Layout.alignment: Qt.AlignHCenter
+                        opacity: 0.7
+                    }
+                }
+            }
+        }
+    }
+}
