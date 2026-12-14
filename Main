@@ -1,0 +1,141 @@
+#include <QApplication>
+#include <QTabWidget>
+#include <QLabel>
+#include <QWidget>
+#include <QVBoxLayout>
+
+// Вариант 1: С рамкой и перекрытием границы
+void styleTabWidgetVariant1(QTabWidget* tabWidget)
+{
+    tabWidget->setStyleSheet(R"(
+        QTabWidget::pane {
+            border: 1px solid #555555;
+            background-color: #2B2B2B;
+            top: -1px; /* Ключевой момент - перекрываем границу */
+            margin: 0px;
+        }
+        
+        QTabBar::tab {
+            background-color: #3C3F41;
+            color: #E6E6E6;
+            border: 1px solid #555555;
+            border-bottom: none;
+            padding: 8px 20px;
+            margin-right: 2px;
+            border-top-left-radius: 4px;
+            border-top-right-radius: 4px;
+            min-width: 80px;
+        }
+        
+        QTabBar::tab:selected {
+            background-color: #2B2B2B;
+            border-bottom: 1px solid #2B2B2B;
+        }
+        
+        QTabBar::tab:hover:!selected {
+            background-color: #4C5052;
+        }
+    )");
+}
+
+// Вариант 2: Без рамки
+void styleTabWidgetVariant2(QTabWidget* tabWidget)
+{
+    tabWidget->setStyleSheet(R"(
+        QTabWidget::pane {
+            border: none;
+            background-color: #2B2B2B;
+            margin: 0px;
+        }
+        
+        QTabBar::tab {
+            background-color: #3C3F41;
+            color: #E6E6E6;
+            border: 1px solid #555555;
+            border-bottom: none;
+            padding: 8px 20px;
+            margin-right: 2px;
+            border-top-left-radius: 4px;
+            border-top-right-radius: 4px;
+        }
+        
+        QTabBar::tab:selected {
+            background-color: #2B2B2B;
+            border-bottom: 2px solid #4B6EAF;
+        }
+        
+        QTabBar::tab:hover:!selected {
+            background-color: #4C5052;
+        }
+    )");
+}
+
+// Вариант 3: DocumentMode
+void styleTabWidgetVariant3(QTabWidget* tabWidget)
+{
+    tabWidget->setDocumentMode(true);
+    
+    tabWidget->setStyleSheet(R"(
+        QTabWidget::pane {
+            border: 1px solid #555555;
+            background-color: #2B2B2B;
+            top: 0px;
+        }
+        
+        QTabBar::tab {
+            background-color: #3C3F41;
+            color: #E6E6E6;
+            border: 1px solid #555555;
+            border-bottom: none;
+            padding: 8px 20px;
+            margin-right: 2px;
+        }
+        
+        QTabBar::tab:selected {
+            background-color: #2B2B2B;
+            border-bottom: 1px solid #2B2B2B;
+        }
+        
+        QTabBar::tab:hover:!selected {
+            background-color: #4C5052;
+        }
+    )");
+}
+
+int main(int argc, char *argv[])
+{
+    QApplication app(argc, argv);
+    
+    QWidget window;
+    QVBoxLayout* layout = new QVBoxLayout(&window);
+    
+    // Создаём три QTabWidget с разными стилями
+    QTabWidget* tabWidget1 = new QTabWidget();
+    tabWidget1->addTab(new QLabel("Содержимое вкладки 1"), "Вкладка 1");
+    tabWidget1->addTab(new QLabel("Содержимое вкладки 2"), "Вкладка 2");
+    styleTabWidgetVariant1(tabWidget1);
+    
+    QTabWidget* tabWidget2 = new QTabWidget();
+    tabWidget2->addTab(new QLabel("Содержимое вкладки 1"), "Вкладка 1");
+    tabWidget2->addTab(new QLabel("Содержимое вкладки 2"), "Вкладка 2");
+    styleTabWidgetVariant2(tabWidget2);
+    
+    QTabWidget* tabWidget3 = new QTabWidget();
+    tabWidget3->addTab(new QLabel("Содержимое вкладки 1"), "Вкладка 1");
+    tabWidget3->addTab(new QLabel("Содержимое вкладки 2"), "Вкладка 2");
+    styleTabWidgetVariant3(tabWidget3);
+    
+    layout->addWidget(new QLabel("Вариант 1: С рамкой (top: -1px)"));
+    layout->addWidget(tabWidget1);
+    
+    layout->addWidget(new QLabel("Вариант 2: Без рамки"));
+    layout->addWidget(tabWidget2);
+    
+    layout->addWidget(new QLabel("Вариант 3: DocumentMode"));
+    layout->addWidget(tabWidget3);
+    
+    window.resize(600, 500);
+    window.show();
+    
+    return app.exec();
+}
