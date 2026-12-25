@@ -1,0 +1,142 @@
+# Краткая инструкция: файлы для кириллицы в Qt-проекте (qmake + RC)
+
+Достаточно настроить **3 файла**. В `.cpp` и `.h` ничего менять не нужно.
+
+---
+
+## 1. `project.pro` — файл проекта qmake
+
+```pro
+QT += core gui widgets
+
+TARGET = МоёПриложение          # ← название программы с кириллицей
+TEMPLATE = app
+CONFIG += c++17
+
+# ===== КРИТИЧНО ДЛЯ MSVC: исходники в UTF-8 =====
+# Без этого флага компилятор MSVC будет читать файлы в системной кодировке (CP1251),
+# что приведёт к кракозябрам в строках и комментариях.
+win32:msvc {
+    QMAKE_CFLAGS   += /utf-8
+    QMAKE_CXXFLAGS += /utf-8
+}
+
+# Для MinGW/GCC (если используется)
+win32:g++ {
+    QMAKE_CXXFLAGS += -finput-charset=UTF-8 -fexec-charset=UTF-8
+}
+
+SOURCES += main.cpp mainwindow.cpp
+HEADERS += mainwindow.h
+
+# ===== Подключаем RC-файл (только для Windows) =====
+# Именно он отвечает за метаданные .exe (свойства файла)
+win32 {
+    RC_FILE = app.rc
+}
+```
+
+---
+
+## 2. `app.rc` — файл ресурсов Windows
+
+⚠️ **ВАЖНО:** этот файл нужно сохранить в кодировке **UTF-16 LE с BOM** (в Qt Creator: `File → Save As → Encoding → UTF-16 LE`). Иначе кириллица в свойствах .exe превратится в кракозябры.
+
+```rc
+// app.rc — сохранять строго в UTF-16 LE с BOM!
+#include <windows.h>
+
+// ===== Информация о версии (отображается в Свойствах файла → Подробно) =====
+VS_VERSION_INFO VERSIONINFO
+    FILEVERSION     1,0,0,0
+    PRODUCTVERSION  1,0,0,0
+    FILEFLAGSMASK   VS_FFI_FILEFLAGSMASK
+    FILEFLAGS       0
+    FILEOS          VOS_NT_WINDOWS32
+    FILETYPE        VFT_APP
+    FILESUBTYPE     VFT2_UNKNOWN
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        // "041904b0" = 0419 (русский язык) + 04b0 (Unicode)
+        // Это КЛЮЧЕВАЯ строка — без неё Windows не поймёт, что текст на русском
+        BLOCK "041904b0"
+        BEGIN
+            VALUE "CompanyName",      "Моя Компания\0"
+            VALUE "FileDescription",  "Описание моей программы\0"
+            VALUE "FileVersion",      "1.0.0.0\0"
+            VALUE "InternalName",     "МоёПриложение\0"
+            VALUE "LegalCopyright",   "Copyright (C) 2026\0"
+            VALUE "OriginalFilename", "МоёПриложение.exe\0"
+            VALUE "ProductName",      "Моё Приложение\0"
+            VALUE "ProductVersion",   "1.0.0.0\0"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        // 0x0419 = русский, 1200 = Unicode (UTF-16)
+        VALUE "Translation", 0x0419, 1200
+    END
+END
+
+// ===== Встраиваем манифест (для явного указания UTF-8 на уровне ОС) =====
+1 RT_MANIFEST "app.manifest"
+
+// ===== Иконка приложения (опционально) =====
+// IDI_ICON1 ICON DISCARDABLE "app.ico"
+```
+
+---
+
+## 3. `app.manifest` — манифест приложения
+
+Создайте этот файл рядом с `app.rc`. Он говорит Windows, что приложение работает в UTF-8.
+
+```xml
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
+    <assemblyIdentity
+        version="1.0.0.0"
+        processorArchitecture="amd64"
+        name="MyCompany.MyApplication"
+        type="win32"/>
+
+    <!-- Описание (отображается в некоторых системных диалогах) -->
+    <description>Моё Приложение</description>
+
+    <!-- Уровень прав доступа (asInvoker = без повышения прав) -->
+    <trustInfo xmlns="urn:schemas-microsoft-com:asm.v3">
+        <security>
+            <requestedPrivileges>
+                <requestedExecutionLevel level="asInvoker" uiAccess="false"/>
+            </requestedPrivileges>
+        </security>
+    </trustInfo>
+
+    <!-- Совместимость с Windows 10/11 -->
+    <compatibility xmlns="urn:schemas-microsoft-com:compatibility.v1">
+        <application>
+            <supportedOS Id="{8e0f7a12-bfb3-4fe8-b9a5-48fd50a15a9a}"/>
+        </application>
+    </compatibility>
+
+    <!-- КРИТИЧНО: явно указываем ОС, что приложение использует UTF-8 -->
+    <application xmlns="urn:schemas-microsoft-com:asm.v3">
+        <windowsSettings>
+            <activeCodePage xmlns="http://schemas.microsoft.com/SMI/2019/WindowsSettings">UTF-8</activeCodePage>
+        </windowsSettings>
+    </application>
+</assembly>
+```
+
+---
+
+## Чек-лист перед сборкой
+
+| Файл | Кодировка | Что проверить |
+|---|---|---|
+| `project.pro` | UTF-8 | Есть строка `QMAKE_CXXFLAGS += /utf-8` |
+| `app.rc` | **UTF-16 LE с BOM** | Есть `BLOCK "041904b0"` и `#include <windows.h>` |
+| `app.manifest` | UTF-8 | Есть `<activeCodePage>UTF-8</activeCodePage>` |
+
+После сборки в свойствах `.exe` (ПКМ → Свойства → Подробно) вы увидите русские название, описание и компанию. 🎯
